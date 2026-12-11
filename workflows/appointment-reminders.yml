@@ -1,0 +1,33 @@
+name: MindCare Appointment Reminders (30-Min Scheduler)
+
+on:
+  schedule:
+    # Runs every 30 minutes (replaces Vercel Pro-only sub-daily cron on Vercel Hobby)
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+jobs:
+  dispatch-reminders:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger MindCare Appointment Reminders Endpoint
+        env:
+          APP_URL: ${{ secrets.MINDCARE_APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Skipping: Set MINDCARE_APP_URL and CRON_SECRET in GitHub Repository Secrets to enable 30-minute reminders."
+            exit 0
+          fi
+
+          STATUS=$(curl -sS -o /tmp/reminder_resp.json -w "%{http_code}" \
+            -X POST "${APP_URL%/}/api/appointments/reminders" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json")
+
+          cat /tmp/reminder_resp.json
+          echo ""
+          echo "HTTP status: $STATUS"
+          if [ "$STATUS" -ge 400 ]; then
+            exit 1
+          fi
